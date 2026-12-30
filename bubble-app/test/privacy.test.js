@@ -1,4 +1,4 @@
-// Chạy: node test.js
+// Chạy: npm test (node --test test/)
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -19,7 +19,7 @@ const ctx = {
 ctx.XMLHttpRequest.prototype = { open() {}, send() {} };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname + '/Zalo privacy.js', 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../privacy.js', 'utf8'), ctx);
 
 const { HTTP_RULES, extractJson, isRecall, hashPin } = api;
 const rule = (name) => HTTP_RULES.find((r) => r.name === name).re;

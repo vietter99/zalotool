@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden;font-family:system-ui,sans-serif;user-select:none}
+  #grip{height:16px;display:flex;align-items:center;justify-content:center;-webkit-app-region:drag}
+  #grip i{width:28px;height:6px;border-radius:3px;background:rgba(120,120,120,.6)}
+  #list{display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .15s}
+  #list:hover{opacity:1!important}
+  :root{--s:52px;--badge:#e5342d}
+  .b{position:relative;width:var(--s);height:var(--s);border-radius:50%;background:#0068ff center/cover no-repeat;margin-top:0;
+     box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;transition:transform .15s;display:flex;align-items:center;justify-content:center;
+     color:#fff;font:600 calc(var(--s)*.38)/1 system-ui}
+  .b:hover{transform:scale(1.1)}
+  .n{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--badge);color:#fff;
+     font:600 12px/20px system-ui;text-align:center;box-sizing:border-box;border:2px solid #fff}
+  .b.home{background:#fff url(icon.png) center/78% no-repeat;border:2px solid #0068ff}
+  .b.muted{opacity:.6}
+  .b.muted .n{background:#8a8a8a}
+  .pop{animation:pop .35s}
+  @keyframes pop{40%{transform:scale(1.25)}}
+</style>
+<div id="grip"><i></i></div>
+<div id="list"></div>
+<script>
+  const list = document.getElementById('list'), prev = new Map();
+  let items = [], cfg = null;
+  function apply(s) {
+    cfg = s;
+    const r = document.documentElement.style;
+    r.setProperty('--s', s.bubble.size + 'px'); r.setProperty('--badge', s.bubble.badge);
+    list.style.opacity = s.bubble.opacity / 100;
+    render();
+  }
+  function badge(b, n) {
+    if (n > 0) { const e = document.createElement('span'); e.className = 'n'; e.textContent = n > 99 ? '99+' : n; b.appendChild(e); }
+  }
+  function render() {
+    list.textContent = '';
+    if (cfg && cfg.bubble.home) { // bong bóng chính: logo app, số = tổng tin chưa đọc (không tính chat tắt thông báo)
+      const h = document.createElement('div'); h.className = 'b home'; h.title = 'Zalo Bubbles. Bấm: mở/ẩn Zalo. Chuột phải: menu';
+      badge(h, items.filter((c) => !c.muted).reduce((a, c) => a + c.unread, 0));
+      h.onclick = () => zb.home();
+      h.oncontextmenu = (e) => { e.preventDefault(); zb.menu(); };
+      list.appendChild(h);
+    }
+    for (const c of items) {
+      const b = document.createElement('div'); b.className = 'b'; if (c.muted) b.classList.add('muted'); b.title = c.last ? c.name + ': ' + c.last : c.name;
+      if (c.avatar) b.style.backgroundImage = 'url("' + c.avatar.replace(/"/g, '%22') + '")'; else b.textContent = c.name[0].toUpperCase();
+      badge(b, c.unread);
+      if (c.unread > (prev.get(c.key) || 0)) b.classList.add('pop');
+      prev.set(c.key, c.unread);
+      b.onclick = () => zb.open(c.key);
+      b.oncontextmenu = (e) => { e.preventDefault(); zb.unpin(c.key); };
+      list.appendChild(b);
+    }
+  }
+  zb.settings().then(apply); zb.onSettings(apply);
+  zb.onList((l) => { items = l; render(); });
+</script>

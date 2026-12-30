@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Cài đặt</title>
+<style>
+  :root{--ink:#1b1f24;--mute:#68707a;--line:#e3e6ea;--bg:#f5f6f8;--card:#fff;--accent:#0068ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  main{max-width:480px;margin:0 auto;padding:22px 20px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:20px;margin:0;font-weight:650}
+  #saved{font-size:12px;color:var(--mute);opacity:0;transition:opacity .2s}
+  #saved.on{opacity:1}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;padding:6px 16px 8px}
+  h2{font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line);min-height:48px}
+  .row:first-of-type{border-top:0}
+  .lab{flex:1;min-width:0}
+  .lab small{display:block;color:var(--mute);font-size:12px;margin-top:1px}
+  .ctl{display:flex;align-items:center;gap:10px;flex:none}
+  .val{min-width:44px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+  input[type=range]{width:150px;accent-color:var(--accent)}
+  input[type=number]{width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;color:inherit;background:#fff}
+  input[type=color]{width:36px;height:28px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 12px;font:inherit;color:var(--ink);cursor:pointer;border-left:1px solid var(--line)}
+  .seg button:first-child{border-left:0}
+  .seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+  .seg button:focus-visible,.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+  .sw{position:relative;width:40px;height:22px;flex:none}
+  .sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+  .sw i{position:absolute;inset:0;border-radius:11px;background:#c4c9d0;transition:background .15s;pointer-events:none}
+  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+  .sw input:checked+i{background:var(--accent)}
+  .sw input:checked+i::after{transform:translateX(18px)}
+  .preview{display:flex;align-items:center;justify-content:center;height:92px;margin:6px 0 4px;border-radius:8px;
+    background:#e9ebef}
+  .pb{position:relative;border-radius:50%;background:#0068ff;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+  .pn{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;color:#fff;
+    font:600 12px/16px "Segoe UI",sans-serif;text-align:center;border:2px solid #fff}
+  .note{color:var(--mute);font-size:12px;margin:2px 0 8px}
+  [hidden]{display:none!important}
+</style>
+<main>
+  <header><h1>Cài đặt</h1><span id="saved" role="status">Đã lưu</span></header>
+
+  <section>
+    <h2>Bong bóng</h2>
+    <div class="preview" aria-hidden="true"><div class="pb" id="pv">A<span class="pn" id="pvn">3</span></div></div>
+    <div class="row"><div class="lab">Kích thước</div><div class="ctl"><input type="range" id="size" min="36" max="80" step="2"><span class="val" id="size-v"></span></div></div>
+    <div class="row"><div class="lab">Độ đậm</div><div class="ctl"><input type="range" id="opacity" min="30" max="100" step="5"><span class="val" id="opacity-v"></span></div></div>
+    <div class="row"><div class="lab">Màu số tin chưa đọc</div><div class="ctl"><input type="color" id="badge"></div></div>
+    <div class="row"><div class="lab">Cạnh màn hình</div>
+      <div class="ctl seg" id="side"><button data-v="left">Trái</button><button data-v="right">Phải</button></div></div>
+    <div class="row"><div class="lab">Bong bóng chính<small>Luôn hiện. Bấm để mở/ẩn Zalo, chuột phải ra menu.</small></div><label class="sw"><input type="checkbox" data-b="home"><i></i></label></div>
+    <div class="row"><div class="lab">Chat hiện thành bong bóng<small id="show-hint"></small></div></div>
+    <div class="row" style="border-top:0;padding-top:0"><div class="seg" id="show" style="width:100%">
+      <button data-v="unread" style="flex:1">Chưa đọc</button><button data-v="unread+muted" style="flex:1">Cả tắt thông báo</button><button data-v="recent" style="flex:1">Gần đây</button></div></div>
+    <div class="row" id="recent-row" hidden><div class="lab">Số chat gần đây</div><div class="ctl"><input type="range" id="recent" min="1" max="8" step="1"><span class="val" id="recent-v"></span></div></div>
+  </section>
+
+  <section>
+    <h2>Chung</h2>
+    <div class="row"><div class="lab">Thông báo riêng của app<small>Thẻ thông báo có icon Zalo, thay cho thông báo của Windows. Đổi mục này tải lại Zalo.</small></div><label class="sw"><input type="checkbox" data-g="toast"><i></i></label></div>
+    <div class="row"><div class="lab">Tự kiểm tra cập nhật<small>Kiểm tra bản mới trên GitHub khi mở app và mỗi 6 giờ.</small></div><label class="sw"><input type="checkbox" data-g="autoUpdate"><i></i></label></div>
+    <div class="row"><div class="lab">Chạy cùng Windows</div><label class="sw"><input type="checkbox" data-g="autostart"><i></i></label></div>
+  </section>
+
+  <section>
+    <h2>Khung mini</h2>
+    <div class="row"><div class="lab">Rộng<small>pixel</small></div><div class="ctl"><input type="number" id="mw" min="320" max="900"></div></div>
+    <div class="row"><div class="lab">Cao<small>pixel</small></div><div class="ctl"><input type="number" id="mh" min="360" max="1000"></div></div>
+    <p class="note">Áp dụng ở lần mở mini kế tiếp. Nếu bạn đã kéo đổi cỡ, app nhớ cỡ bạn kéo.</p>
+  </section>
+
+  <section>
+    <h2>Riêng tư</h2>
+    <div class="row"><div class="lab">Không báo “đã xem”<small>Người gửi không thấy bạn đã đọc.</small></div><label class="sw"><input type="checkbox" data-p="BLOCK_SEEN"><i></i></label></div>
+    <div class="row"><div class="lab">Không báo “đang soạn tin”</div><label class="sw"><input type="checkbox" data-p="BLOCK_TYPING"><i></i></label></div>
+    <div class="row"><div class="lab">Không báo “đã nhận”</div><label class="sw"><input type="checkbox" data-p="BLOCK_DELIVERED"><i></i></label></div>
+    <div class="row"><div class="lab">Giữ tin bị thu hồi<small>Xem lại tin người kia đã thu hồi.</small></div><label class="sw"><input type="checkbox" data-p="ANTI_RECALL"><i></i></label></div>
+    <div class="row"><div class="lab">Ẩn trạng thái online</div><label class="sw"><input type="checkbox" data-p="BLOCK_PRESENCE"><i></i></label></div>
+    <div class="row"><div class="lab">Không báo “đã xem” cảm xúc</div><label class="sw"><input type="checkbox" data-p="BLOCK_REACT_SEEN"><i></i></label></div>
+    <div class="row"><div class="lab">Chặn thống kê Google và Firebase<small>Chặn cả ở tầng mạng, không chỉ trong trang.</small></div><label class="sw"><input type="checkbox" data-p="BLOCK_ANALYTICS"><i></i></label></div>
+    <div class="row"><div class="lab">Chặn nhật ký thao tác của Zalo</div><label class="sw"><input type="checkbox" data-p="BLOCK_ACTIONLOG"><i></i></label></div>
+    <div class="row"><div class="lab">Chặn gợi ý sticker bằng AI</div><label class="sw"><input type="checkbox" data-p="BLOCK_STICKER_AI"><i></i></label></div>
+    <div class="row"><div class="lab">Chặn GIF Tenor</div><label class="sw"><input type="checkbox" data-p="BLOCK_TENOR"><i></i></label></div>
+    <p class="note">Đổi mục riêng tư sẽ tải lại Zalo để có hiệu lực. Các chặn này dựa vào địa chỉ API hiện tại của Zalo; Zalo đổi thì có thể hết tác dụng.</p>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const HINT = { 'unread': 'Chỉ chat có tin chưa đọc và bật thông báo.', 'unread+muted': 'Cả chat đã tắt thông báo (hiện mờ).', 'recent': 'Các chat mới nhất luôn hiện, kể cả đã đọc.' };
+  let S, timer;
+
+  function paint() {
+    const b = S.bubble;
+    $('size').value = b.size; $('size-v').textContent = b.size + ' px';
+    $('opacity').value = b.opacity; $('opacity-v').textContent = b.opacity + '%';
+    $('badge').value = b.badge;
+    $('recent').value = b.recent; $('recent-v').textContent = b.recent;
+    $('recent-row').hidden = b.show !== 'recent';
+    $('show-hint').textContent = HINT[b.show];
+    for (const [id, key] of [['side', 'side'], ['show', 'show']])
+      for (const btn of $(id).children) btn.setAttribute('aria-pressed', String(btn.dataset.v === b[key]));
+    $('mw').value = S.mini.width; $('mh').value = S.mini.height;
+    document.querySelectorAll('[data-p]').forEach((c) => { c.checked = !!S.privacy[c.dataset.p]; });
+    document.querySelectorAll('[data-b]').forEach((c) => { c.checked = !!S.bubble[c.dataset.b]; });
+    document.querySelectorAll('[data-g]').forEach((c) => { c.checked = !!S.general[c.dataset.g]; });
+    const pv = $('pv'); pv.style.cssText = `width:${b.size}px;height:${b.size}px;opacity:${b.opacity / 100};font-size:${Math.round(b.size * .38)}px`;
+    $('pvn').style.background = b.badge;
+  }
+
+  function save(patch) {
+    S = {
+      bubble: { ...S.bubble, ...patch.bubble }, mini: { ...S.mini, ...patch.mini }, privacy: { ...S.privacy, ...patch.privacy }, general: { ...S.general, ...patch.general },
+    };
+    paint();
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      S = await zs.set(S); paint();
+      $('saved').classList.add('on'); setTimeout(() => $('saved').classList.remove('on'), 1200);
+    }, 250);
+  }
+
+  $('size').oninput = (e) => save({ bubble: { size: +e.target.value } });
+  $('opacity').oninput = (e) => save({ bubble: { opacity: +e.target.value } });
+  $('badge').oninput = (e) => save({ bubble: { badge: e.target.value } });
+  $('recent').oninput = (e) => save({ bubble: { recent: +e.target.value } });
+  for (const id of ['side', 'show']) $(id).onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) save({ bubble: { [id]: v } }); };
+  $('mw').onchange = (e) => save({ mini: { width: +e.target.value } });
+  $('mh').onchange = (e) => save({ mini: { height: +e.target.value } });
+  document.querySelectorAll('[data-b]').forEach((c) => { c.onchange = () => save({ bubble: { [c.dataset.b]: c.checked } }); });
+  document.querySelectorAll('[data-g]').forEach((c) => { c.onchange = () => save({ general: { [c.dataset.g]: c.checked } }); });
+  document.querySelectorAll('[data-p]').forEach((c) => { c.onchange = () => save({ privacy: { [c.dataset.p]: c.checked } }); });
+
+  zs.get().then((s) => { S = s; paint(); });
+</script>

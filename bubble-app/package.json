@@ -1,0 +1,78 @@
+{
+  "name": "zalo-bubbles-app",
+  "version": "0.1.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "dist": "electron-builder --win nsis",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
+    "rcedit": "^5.0.2"
+  },
+  "description": "Bong bóng chat, khung mini, thông báo riêng và chặn theo dõi cho Zalo web (Windows)",
+  "author": "vietter99",
+  "build": {
+    "appId": "com.zalobubbles.app",
+    "productName": "Zalo Bubbles",
+    "directories": {
+      "output": "dist",
+      "buildResources": "."
+    },
+    "files": [
+      "main.js",
+      "list.js",
+      "settings.js",
+      "updater.js",
+      "*-preload.js",
+      "*.html",
+      "icon.png",
+      "icon.ico",
+      "privacy.js",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "icon.png",
+      "icon.ico"
+    ],
+    "afterPack": "./build/after-pack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Zalo Bubbles",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "artifactName": "ZaloBubbles-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "vietter99",
+        "repo": "zalotool"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
