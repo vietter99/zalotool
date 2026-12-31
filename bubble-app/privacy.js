@@ -56,17 +56,21 @@
   if (lsGet(LOCK_KEY) === '1') { if (lsGet(PIN_KEY)) setLocked(true); else lsSet(LOCK_KEY, null); }
 
   // ── Recall history ───────────────────────────────────────────────────────────
-  const recallHistory = [];
+  // Lưu vào localStorage để F5 hoặc mở lại app vẫn còn tin thu hồi đã bắt được (tối đa 200 mục).
+  const RECALL_KEY = 'zpRecall';
+  const recallHistory = (() => { try { const a = JSON.parse(localStorage.getItem(RECALL_KEY)); return Array.isArray(a) ? a.slice(0, 200) : []; } catch { return []; } })();
+  const saveRecall = () => { try { localStorage.setItem(RECALL_KEY, JSON.stringify(recallHistory)); } catch {} };
   let recallBadgeEl = null, recallListEl = null, _recallHook = null;
 
-  function addRecall(text, note) {
+  function addRecall(text, note, who) {
     const item = {
       text: (text || '').trim().slice(0, 300) || null,
-      note,
-      ts: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      note, who: who || '',
+      ts: new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     };
     recallHistory.unshift(item);
-    if (recallHistory.length > 60) recallHistory.pop();
+    if (recallHistory.length > 200) recallHistory.pop();
+    saveRecall();
     if (recallBadgeEl) { recallBadgeEl.textContent = recallHistory.length; recallBadgeEl.hidden = false; }
     if (recallListEl) renderRecallList();
     if (_recallHook) _recallHook();
@@ -80,7 +84,7 @@
       const isWs = /WS/i.test(r.note);
       return `<div class="zp-ri${isWs ? ' zp-ri-ws' : ''}">
         <div class="zp-ri-top">
-          <span class="zp-ri-ts">${r.ts}</span>
+          <span class="zp-ri-ts">${r.ts}${r.who ? ' · ' + esc(r.who) : ''}</span>
           <span class="zp-ri-src ${isWs ? 'zp-ri-src-ws' : 'zp-ri-src-dom'}">${esc(r.note)}</span>
         </div>
         ${r.text ? `<div class="zp-ri-txt">${esc(r.text)}</div>` : '<div class="zp-ri-na">✓ Đã chặn · tin vẫn hiển thị trong chat</div>'}
@@ -185,6 +189,87 @@
     };
   }
 
+  // ── Giải mã khung WebSocket: nhớ tin đến để tra lại khi bị thu hồi ───────────
+  // Khung = 4 byte đầu (phiên bản, lệnh 2 byte, lệnh phụ) + JSON. Khung đầu tiên mang khóa AES-128-GCM; khung sau
+  // {encrypt:2,data} = base64(iv 16 | aad 16 | mã hóa+tag), giải mã xong là gzip rồi JSON {data:{msgs,groupMsgs,controls...}}.
+  // Tin giữ trong localStorage 24 giờ (tối đa MSG_MAX khóa) rồi bỏ.
+  const MSG_KEY = 'zpMsgCache', MSG_TTL = 24 * 3600 * 1000, MSG_MAX = 1500;
+  let msgCache = {}; // msgId hoặc cliMsgId -> { t: chữ, w: người gửi, ts }
+  try { const now = Date.now(); for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(MSG_KEY)) || {})) if (now - v.ts < MSG_TTL) msgCache[k] = v; } catch {}
+  let msgTimer = 0;
+  function saveMsgs() {
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => {
+      try {
+        const e = Object.entries(msgCache);
+        if (e.length > MSG_MAX) { e.sort((a, b) => a[1].ts - b[1].ts); msgCache = Object.fromEntries(e.slice(-MSG_MAX)); }
+        localStorage.setItem(MSG_KEY, JSON.stringify(msgCache));
+      } catch {}
+    }, 3000);
+  }
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const textOf = (x) => {
+    const c = x.content;
+    if (typeof c === 'string') return c;
+    return (c && (c.title || c.description || c.msg || c.href)) || `[${String(x.msgType || 'tin').replace(/^chat\./, '')}]`;
+  };
+  // Giải mã một khung. st = trạng thái của kết nối (giữ khóa). Trả về { cmd, data } hoặc null.
+  async function decodeFrame(buf, st) {
+    const b = new Uint8Array(buf);
+    if (b.length < 5) return null;
+    let j; try { j = JSON.parse(new TextDecoder().decode(b.subarray(4))); } catch { return null; }
+    if (j.key) { st.key = await crypto.subtle.importKey('raw', unb64(j.key), 'AES-GCM', false, ['decrypt']); return null; }
+    if (j.encrypt !== 2 || !st.key || !j.data) return null;
+    const d = unb64(j.data);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 16), additionalData: d.subarray(16, 32) }, st.key, d.subarray(32));
+    let text;
+    try { text = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+    catch { text = new TextDecoder().decode(plain); }
+    return { cmd: b[1] | (b[2] << 8), sub: b[3], data: (JSON.parse(text) || {}).data };
+  }
+  // Mọi chuỗi/số trong sự kiện (kể cả content là JSON dạng chuỗi), để dò mã tin gốc.
+  function idsIn(v, out = [], depth = 0) {
+    if (depth > 4 || v == null) return out;
+    if (typeof v === 'string') { out.push(v); if (v[0] === '{') try { idsIn(JSON.parse(v), out, depth + 1); } catch {} }
+    else if (typeof v === 'number') out.push(String(v));
+    else if (typeof v === 'object') for (const k in v) idsIn(v[k], out, depth + 1);
+    return out;
+  }
+  const recalled = new Set();
+  function ingest(m) {
+    const d = m && m.data;
+    if (!d || typeof d !== 'object') return;
+    for (const arr of [d.msgs, d.groupMsgs, d.controls]) {
+      for (const x of Array.isArray(arr) ? arr : []) {
+        if (!x || typeof x !== 'object') continue;
+        const type = String(x.msgType || '') + ' ' + (typeof x.content === 'object' && x.content ? String(x.content.actionType || x.content.action || '') : '');
+        if (/undo|recall/i.test(type)) { // sự kiện thu hồi: tìm tin gốc trong bộ nhớ theo mã
+          const own = new Set([String(x.msgId), String(x.cliMsgId)]);
+          const hit = idsIn(x.content).concat(idsIn(x.params)).find((id) => msgCache[id] && !own.has(id));
+          const orig = hit && msgCache[hit];
+          if (orig && !recalled.has(hit)) { recalled.add(hit); addRecall(orig.t, 'WS · tin đã lưu', orig.w); }
+          else if (!orig) addRecall(null, 'WS · không có bản lưu');
+          continue;
+        }
+        if (arr === d.controls || !x.msgId) continue;
+        const rec = { t: textOf(x).slice(0, 300), w: x.dName || '', ts: Date.now() };
+        msgCache[String(x.msgId)] = rec;
+        if (x.cliMsgId) msgCache[String(x.cliMsgId)] = rec;
+        saveMsgs();
+      }
+    }
+  }
+  async function feedFrame(data, st) {
+    try {
+      const buf = data instanceof Blob ? await data.arrayBuffer() : data;
+      if (!(buf instanceof ArrayBuffer)) return;
+      const m = await decodeFrame(buf, st);
+      if (!m) return;
+      if (CFG.DEBUG && wsEl) { wsLog.unshift(`🔓 cmd:${m.cmd}.${m.sub}  ${JSON.stringify(m.data).slice(0, 200)}`); if (wsLog.length > 80) wsLog.pop(); wsEl.textContent = wsLog.join('\n'); }
+      ingest(m);
+    } catch (e) { if (CFG.DEBUG) console.warn('[ZaloPriv] decode', e); }
+  }
+
   // ── WebSocket — anti-recall ──────────────────────────────────────────────────
   const OrigWS = window.WebSocket;
   function PatchedWS(url, protocols) {
@@ -199,6 +284,9 @@
       }
       return _wsSend(data);
     };
+
+    const st = {}; // khóa giải mã của kết nối này
+    ws.addEventListener('message', (evt) => { if (CFG.ANTI_RECALL || CFG.DEBUG) feedFrame(evt.data, st); }, true);
 
     ws.addEventListener('message', async function (evt) {
       if (!CFG.ANTI_RECALL && !CFG.DEBUG) return;
@@ -505,7 +593,7 @@
     const recallBar = document.createElement('div'); recallBar.className = 'zp-recall-bar';
     const recallTitle = document.createElement('span'); recallTitle.className = 'zp-recall-title'; recallTitle.textContent = 'Tin nhắn đã bị thu hồi';
     const recallClear = document.createElement('button'); recallClear.className = 'zp-btn'; recallClear.textContent = 'Xóa';
-    recallClear.addEventListener('click', () => { recallHistory.length = 0; renderRecallList(); badge.hidden = true; });
+    recallClear.addEventListener('click', () => { recallHistory.length = 0; saveRecall(); renderRecallList(); badge.hidden = true; });
     const recallCopy = document.createElement('button'); recallCopy.className = 'zp-btn'; recallCopy.textContent = 'Copy';
     recallCopy.addEventListener('click', () => copyText(recallHistory.map((r) => `[${r.ts}][${r.note}] ${r.text || '(no text)'}`), recallCopy));
     const recallActs = document.createElement('div'); recallActs.className = 'zp-log-actions';
@@ -633,6 +721,6 @@
   if (document.body) { injectUI(); startDomObserver(); }
   else document.addEventListener('DOMContentLoaded', () => { injectUI(); startDomObserver(); });
 
-  if (typeof __ZP_TEST__ === 'function') __ZP_TEST__({ HTTP_RULES, extractJson, isRecall, hashPin });
+  if (typeof __ZP_TEST__ === 'function') __ZP_TEST__({ HTTP_RULES, extractJson, isRecall, hashPin, decodeFrame, ingest, recallHistory, cache: () => msgCache });
   console.info('[ZaloPriv] v0.9 loaded');
 })();
