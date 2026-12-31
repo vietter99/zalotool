@@ -154,6 +154,7 @@ function buildMenu() {
       { label: 'Xóa bộ nhớ đệm (giữ đăng nhập)', click: clearCache },
       { label: 'Đặt lại bong bóng (bỏ ghim, về vị trí gốc)', click: resetBubbles },
       { label: 'Đặt lại cài đặt…', click: resetSettings },
+      { label: 'Đăng xuất và xóa dữ liệu Zalo…', click: wipeLogin },
     ] },
     { label: 'Chạy cùng Windows', type: 'checkbox', checked: S.general.autostart, click: () => set({ general: { autostart: !S.general.autostart } }) },
     { label: 'Cài đặt…', click: openSettings },
@@ -183,6 +184,18 @@ function resetBubbles() {
 async function resetSettings() {
   const r = await dialog.showMessageBox({ type: 'question', buttons: ['Đặt lại', 'Hủy'], defaultId: 1, cancelId: 1, message: 'Đặt lại mọi cài đặt về mặc định? Đăng nhập Zalo vẫn giữ.' });
   if (r.response === 0) setSettings(store.DEFAULTS);
+}
+
+// Xóa sạch dữ liệu trang Zalo (đăng nhập, cache, tin thu hồi đã lưu) như xóa thư mục hồ sơ, không cần tắt app. Cài đặt app giữ nguyên.
+async function wipeLogin() {
+  const r = await dialog.showMessageBox({ type: 'warning', buttons: ['Xóa và đăng xuất', 'Hủy'], defaultId: 1, cancelId: 1,
+    message: 'Đăng xuất và xóa toàn bộ dữ liệu Zalo trên máy này?', detail: 'Gồm phiên đăng nhập, bộ nhớ đệm, bong bóng ghim tay và lịch sử tin thu hồi. Bạn phải quét QR đăng nhập lại. Cài đặt app giữ nguyên.' });
+  if (r.response !== 0) return;
+  const ses = zalo.webContents.session;
+  await ses.clearStorageData(); await ses.clearCache(); await ses.clearAuthCache(); await ses.clearCodeCaches({});
+  notifs.clear(); lastList = []; pushList();
+  await showFull();
+  zalo.webContents.loadURL('https://chat.zalo.me/');
 }
 
 async function manualUpdateCheck() {
