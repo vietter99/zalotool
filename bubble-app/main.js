@@ -8,7 +8,7 @@ const updater = require('./updater');
 const APP_ID = 'com.zalobubbles.app';
 const ICON = path.join(__dirname, 'icon.ico');
 // Giữ thư mục dữ liệu cũ (phiên đăng nhập, cài đặt). Đổi tên app mà không ghim đường dẫn này sẽ tạo hồ sơ trống.
-app.setPath('userData', path.join(app.getPath('appData'), 'zalo-bubbles-app'));
+app.setPath('userData', process.env.ZB_USERDATA || path.join(app.getPath('appData'), 'zalo-bubbles-app')); // ZB_USERDATA: hồ sơ riêng để thử đăng nhập mới
 app.setAppUserModelId(APP_ID); // tên/icon thông báo Windows gắn với id này, không còn "electron.app"
 app.setName('Zalo Bubbles');
 
@@ -62,8 +62,8 @@ function createZalo() {
     webPreferences: { partition: 'persist:zalo', preload: path.join(__dirname, 'zalo-preload.js'), contextIsolation: true },
   });
   zalo.setMenuBarVisibility(false);
-  // UA mặc định có "Electron/..." và "zalo-bubbles-app/..." nên Zalo có thể từ chối. Giả UA Chrome thường.
-  const ua = zalo.webContents.session.getUserAgent().replace(/\s?(Electron|zalo-bubbles-app)\/\S+/g, '');
+  // UA mặc định có thẻ tên app ("ZaloBubbles/x.y.z") và đôi khi "Electron/...": Zalo thấy lạ thì đẩy sang zalo.me/pc và đăng nhập mới bị treo. Bỏ hết, giả UA Chrome thường.
+  const ua = zalo.webContents.session.getUserAgent().replace(/\s(?:Electron|[\w.-]+)\/\S+(?=\s+Chrome\/)/g, '').replace(/\s?Electron\/\S+/g, '');
   zalo.webContents.setUserAgent(ua);
   // Chỉ cấp quyền (micro, camera, clipboard...) cho trang Zalo, không cho khung bên thứ ba.
   zalo.webContents.session.setPermissionRequestHandler((_wc, _perm, cb, d) => cb(isZalo(d.requestingUrl)));
