@@ -65,9 +65,10 @@ function createZalo() {
   // UA mặc định có "Electron/..." và "zalo-bubbles-app/..." nên Zalo có thể từ chối. Giả UA Chrome thường.
   const ua = zalo.webContents.session.getUserAgent().replace(/\s?(Electron|zalo-bubbles-app)\/\S+/g, '');
   zalo.webContents.setUserAgent(ua);
-  // Zalo đẩy sang trang tải app (zalo.me/pc) khi nghi không phải trình duyệt thật. Chặn, ở lại chat.zalo.me.
-  const blocked = (u) => /^https:\/\/zalo\.me\/pc(\/|\?|$)/.test(u);
-  // Link ngoài Zalo mở bằng trình duyệt: xem guardWebContents (áp cho mọi cửa sổ, kể cả cửa sổ con).
+  // Chỉ cấp quyền (micro, camera, clipboard...) cho trang Zalo, không cho khung bên thứ ba.
+  zalo.webContents.session.setPermissionRequestHandler((_wc, _perm, cb, d) => cb(isZalo(d.requestingUrl)));
+  // Trang sập (hết bộ nhớ...) thì nạp lại, nếu không bong bóng đứng im.
+  zalo.webContents.on('render-process-gone', () => zalo.webContents.reload());
   // Bỏ nhãn Electron khỏi client hints gửi lên server.
   zalo.webContents.session.webRequest.onBeforeSendHeaders((d, cb) => {
     const h = d.requestHeaders;
@@ -152,7 +153,6 @@ function buildMenu() {
     { label: 'Cài đặt…', click: openSettings },
     { label: 'Bảng riêng tư (tin thu hồi, khóa PIN)', click: async () => { await showFull(); zalo.webContents.send('privacy-panel'); } },
     { type: 'separator' },
-    { type: 'separator' },
     updater.readyVersion()
       ? { label: `Cập nhật lên v${updater.readyVersion()} và khởi động lại`, click: () => { quitting = true; updater.installNow(); } }
       : { label: 'Kiểm tra cập nhật', click: manualUpdateCheck },
@@ -211,7 +211,8 @@ function showToast(n) {
 }
 ipcMain.on('toast', (_e, raw) => {
   if (!raw || typeof raw !== 'object') return;
-  const n = { id: +raw.id || 0, title: String(raw.title ?? '').slice(0, 120), body: String(raw.body ?? '').slice(0, 300), icon: String(raw.icon ?? '').slice(0, 500) }; // trang không đáng tin tuyệt đối
+  const n = { id: +raw.id || 0, title: String(raw.title ?? '').trim().slice(0, 120), body: String(raw.body ?? '').slice(0, 300), icon: String(raw.icon ?? '').slice(0, 500) }; // trang không đáng tin tuyệt đối
+  if (!n.title) return; // tiêu đề rỗng sẽ làm vỡ bong bóng
   if (!(zalo.isVisible() && zalo.isFocused())) { // đang xem Zalo thì không cần bong bóng
     const k = norm(n.title), old = notifs.get(k);
     notifs.set(k, { id: n.id, title: n.title, body: n.body, icon: n.icon, count: (old ? old.count : 0) + 1, ts: Date.now() });
@@ -247,8 +248,9 @@ function layoutBubbles(moveSide, n = composedList().length) {
   const count = n + (S.bubble.home ? 1 : 0); // +1: bong bóng chính
   if (!count) return bub.hide();
   const { W, ITEM } = dim(), b = bub.getBounds();
-  const nb = { x: moveSide ? bubbleX(W) : b.x, y: b.y, width: W, height: GRIP + count * ITEM };
-  if (nb.x !== b.x || nb.height !== b.height || nb.width !== b.width) bub.setBounds(nb);
+  const height = GRIP + count * ITEM, wa = screen.getDisplayMatching(b).workArea;
+  const nb = { x: moveSide ? bubbleX(W) : b.x, y: Math.max(wa.y, Math.min(b.y, wa.y + wa.height - height)), width: W, height }; // kẹp trong màn hình
+  if (nb.x !== b.x || nb.y !== b.y || nb.height !== b.height || nb.width !== b.width) bub.setBounds(nb);
   if (!bub.isVisible()) bub.showInactive();
 }
 
@@ -291,11 +293,6 @@ app.on('second-instance', () => { if (zalo) showFull(); });
 
 app.whenReady().then(() => {
   if (!gotLock) return;
-  // Một lần: nếu bản lỡ tạo cài đặt ở thư mục "Zalo Bubbles" mà thư mục cũ chưa có, chép sang.
-  try {
-    const wrong = path.join(app.getPath('appData'), 'Zalo Bubbles', 'settings.json'), right = path.join(app.getPath('userData'), 'settings.json');
-    if (fs.existsSync(wrong) && !fs.existsSync(right)) fs.copyFileSync(wrong, right);
-  } catch {}
   S = store.load();
   ensureShortcut();
   if (S.general.autostart) app.setLoginItemSettings({ openAtLogin: true });

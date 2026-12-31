@@ -111,14 +111,17 @@
     $('pvn').style.background = b.badge;
   }
 
+  let pending = {}; // chỉ gửi mục vừa đổi, không gửi cả cấu hình cũ (nếu không sẽ ghi đè thay đổi từ menu khay)
   function save(patch) {
-    S = {
-      bubble: { ...S.bubble, ...patch.bubble }, mini: { ...S.mini, ...patch.mini }, privacy: { ...S.privacy, ...patch.privacy }, general: { ...S.general, ...patch.general },
-    };
+    for (const g of ['bubble', 'mini', 'privacy', 'general']) {
+      if (!patch[g]) continue;
+      S[g] = { ...S[g], ...patch[g] }; pending[g] = { ...pending[g], ...patch[g] };
+    }
     paint();
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      S = await zs.set(S); paint();
+      const p = pending; pending = {};
+      S = await zs.set(p); paint();
       $('saved').classList.add('on'); setTimeout(() => $('saved').classList.remove('on'), 1200);
     }, 250);
   }

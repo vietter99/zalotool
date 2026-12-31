@@ -13,7 +13,7 @@
 
 ## Cài đặt
 
-Tải `Zalo Bubbles Setup x.y.z.exe` (từ mục Releases hoặc tự đóng gói bên dưới), chạy và làm theo hướng dẫn. Lần đầu quét QR đăng nhập Zalo. Gỡ cài đặt qua Settings > Apps; dữ liệu đăng nhập nằm ở `%APPDATA%\zalo-bubbles-app` và không bị xóa khi gỡ.
+Tải `ZaloBubbles-Setup-x.y.z.exe` (từ mục Releases hoặc tự đóng gói bên dưới), chạy và làm theo hướng dẫn. Lần đầu quét QR đăng nhập Zalo. Gỡ cài đặt qua Settings > Apps; dữ liệu đăng nhập nằm ở `%APPDATA%\zalo-bubbles-app` và không bị xóa khi gỡ.
 
 ## Tự đóng gói
 
@@ -21,7 +21,7 @@ Tải `Zalo Bubbles Setup x.y.z.exe` (từ mục Releases hoặc tự đóng gó
 cd bubble-app
 npm install
 npm test
-npm run dist      # ra bubble-app/dist/Zalo Bubbles Setup x.y.z.exe
+npm run dist      # ra bubble-app/dist/ZaloBubbles-Setup-x.y.z.exe
 ```
 
 Chạy thử từ mã nguồn: `npm start`. Dùng Node 22 LTS; trên Node mới hơn, bước tải Electron của `npm install` có thể giải nén hỏng.

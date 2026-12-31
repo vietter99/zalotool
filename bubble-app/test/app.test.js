@@ -52,3 +52,23 @@ test('settings.merge: kẹp giá trị sai về khoảng hợp lệ, giữ giá 
   assert.strictEqual(ok.privacy.BLOCK_SEEN, false);
   assert.strictEqual(ok.privacy.BLOCK_TYPING, true);
 });
+
+test('zalo-preload badgeOf: ghép số từ class icon', () => {
+  const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+  const noop = () => {};
+  const cfg = { general: { toast: false }, bubble: {} };
+  const sandbox = {
+    require: () => ({ ipcRenderer: { sendSync: () => cfg, on: noop, send: noop }, webFrame: { executeJavaScript: noop } }),
+    localStorage: { getItem: () => null, setItem: noop }, setInterval: noop, setTimeout: noop, clearTimeout: noop, console,
+    MutationObserver: class { observe() {} }, XPathResult: {}, NodeFilter: {},
+  };
+  sandbox.window = { addEventListener: noop }; sandbox.document = { addEventListener: noop, getElementById: noop, documentElement: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'zalo-preload.js'), 'utf8') + ';globalThis.__badgeOf = badgeOf;', sandbox);
+  const item = (icons, cls = [], text = '') => ({ querySelector: () => ({ querySelectorAll: () => icons.map((c) => ({ className: c })), classList: { contains: (x) => cls.includes(x) }, textContent: text }) });
+  assert.deepStrictEqual({ ...sandbox.__badgeOf(item(['fa-1_24_Line'])) }, { n: 1, muted: false });
+  assert.strictEqual(sandbox.__badgeOf(item(['fa-1_24_Line', 'fa-2_24_Line'])).n, 12);
+  assert.strictEqual(sandbox.__badgeOf(item([], [], '5+')).n, 5);
+  assert.strictEqual(sandbox.__badgeOf(item(['fa-3_24_Line'], ['--noti-disable'])).muted, true);
+  assert.strictEqual(sandbox.__badgeOf({ querySelector: () => null }).n, 0);
+});

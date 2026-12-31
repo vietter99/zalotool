@@ -30,6 +30,8 @@ function merge(base, patch) {
 function load() {
   try { return merge(JSON.parse(fs.readFileSync(file(), 'utf8'))); } catch { return merge(); }
 }
-function save(s) { try { fs.writeFileSync(file(), JSON.stringify(s, null, 2)); } catch {} }
+function save(s) { // ghi file tạm rồi đổi tên: mất điện giữa chừng không làm cụt settings.json
+  try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(s, null, 2)); fs.renameSync(f + '.tmp', f); } catch {}
+}
 
 module.exports = { load, save, merge, DEFAULTS };

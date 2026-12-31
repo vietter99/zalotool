@@ -14,6 +14,8 @@ try {
 } catch (e) { console.error('[zb] privacy', e); }
 
 ipcRenderer.on('settings', (_e, s) => { CFG = s; scan(); });
+// Khi Zalo đang khóa PIN (privacy.js) thì không lộ nội dung tin qua thông báo và chú thích bong bóng.
+const locked = () => { try { return localStorage.getItem('zpLocked') === '1'; } catch { return false; } };
 
 // ── Thông báo riêng: thay window.Notification của trang bằng bản chuyển lệnh về app (main vẽ thẻ thông báo) ──
 const NOTIFY_JS = `(() => {
@@ -42,7 +44,9 @@ const NOTIFY_JS = `(() => {
 })();`;
 if (CFG.general.toast) {
   try { webFrame.executeJavaScript(NOTIFY_JS); } catch (e) { console.error('[zb] notify', e); }
-  window.addEventListener('__zb_notify', (e) => { try { ipcRenderer.send('toast', JSON.parse(e.detail)); } catch {} });
+  window.addEventListener('__zb_notify', (e) => {
+    try { const d = JSON.parse(e.detail); if (locked()) d.body = ''; ipcRenderer.send('toast', d); } catch {}
+  });
   ipcRenderer.on('toast-click', (_e, id) => window.dispatchEvent(new CustomEvent('__zb_notify_click', { detail: String(id) })));
 }
 
@@ -87,7 +91,7 @@ const pinned = new Set(); // chat đã mở mini: giữ bong bóng dù đã đ�
 
 let lastSent = '';
 function scan() {
-  const out = [];
+  const out = [], lock = locked();
   els = new Map();
   findItems().forEach((item, i) => {
     const { n: unread, muted } = badgeOf(item);
@@ -103,7 +107,7 @@ function scan() {
     }
     if (!wantUnread && !wantRecent && !pinned.has(key) && !manual[key]) return;
     els.set(key, item);
-    out.push({ key, name, avatar, last: lastEl ? lastEl.textContent.trim().slice(0, 80) : '', unread, muted });
+    out.push({ key, name, avatar, last: lastEl && !lock ? lastEl.textContent.trim().slice(0, 80) : '', unread, muted });
   });
   // Chat ghim tay đang không có trong danh sách hiển thị (tab khác, đã trôi): vẫn hiện từ thông tin đã lưu.
   for (const k of Object.keys(manual)) if (!out.some((c) => c.key === k)) out.push({ key: k, name: manual[k].name, avatar: manual[k].avatar, last: '', unread: 0, muted: false });
@@ -123,7 +127,8 @@ ipcRenderer.on('open', (_e, key) => {
 let inMini = false, sawChat = false, miniSince = 0;
 // CSS mini gắn sẵn, chỉ bật/tắt bằng class (không giữ "khóa" chèn CSS nên không thể kẹt).
 // #zp-fab-wrap: nút nổi của privacy.js, thừa vì đã có cửa sổ Cài đặt.
-const MINI_CSS = 'html.zb-mini #sidebarNav { display: none !important; } #zp-fab-wrap { display: none !important; }';
+// Công tắc trong bảng riêng tư bị ghi đè từ Cài đặt mỗi lần nạp trang: ẩn, chỉ giữ hàng mã PIN (hàng cuối).
+const MINI_CSS = 'html.zb-mini #sidebarNav { display: none !important; } #zp-fab-wrap { display: none !important; } .zp-pane[data-pane=settings] > .zp-row:not(:last-child) { display: none !important; }';
 const ensureStyle = () => {
   if (document.getElementById('zb-mini-css') || !document.head) return;
   const s = document.createElement('style'); s.id = 'zb-mini-css'; s.textContent = MINI_CSS; document.head.appendChild(s);

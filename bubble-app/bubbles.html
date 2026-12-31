@@ -45,7 +45,7 @@
     }
     for (const c of items) {
       const b = document.createElement('div'); b.className = 'b'; if (c.muted) b.classList.add('muted'); b.title = c.last ? c.name + ': ' + c.last : c.name;
-      if (c.avatar) b.style.backgroundImage = 'url("' + c.avatar.replace(/"/g, '%22') + '")'; else b.textContent = c.name[0].toUpperCase();
+      if (c.avatar) b.style.backgroundImage = 'url("' + c.avatar.replace(/"/g, '%22') + '")'; else b.textContent = ([...c.name][0] || '?').toUpperCase();
       badge(b, c.unread);
       if (c.unread > (prev.get(c.key) || 0)) b.classList.add('pop');
       prev.set(c.key, c.unread);
