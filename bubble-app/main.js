@@ -149,6 +149,12 @@ function buildMenu() {
       { type: 'separator' },
       { label: 'Hiện bong bóng chính', type: 'checkbox', checked: S.bubble.home, click: () => set({ bubble: { home: !S.bubble.home } }) },
     ] },
+    { label: 'Khắc phục lag', submenu: [
+      { label: 'Tải lại Zalo', click: () => zalo.webContents.reload() },
+      { label: 'Xóa bộ nhớ đệm (giữ đăng nhập)', click: clearCache },
+      { label: 'Đặt lại bong bóng (bỏ ghim, về vị trí gốc)', click: resetBubbles },
+      { label: 'Đặt lại cài đặt…', click: resetSettings },
+    ] },
     { label: 'Chạy cùng Windows', type: 'checkbox', checked: S.general.autostart, click: () => set({ general: { autostart: !S.general.autostart } }) },
     { label: 'Cài đặt…', click: openSettings },
     { label: 'Bảng riêng tư (tin thu hồi, khóa PIN)', click: async () => { await showFull(); zalo.webContents.send('privacy-panel'); } },
@@ -159,6 +165,24 @@ function buildMenu() {
     { label: `Zalo Bubbles v${app.getVersion()}`, enabled: false },
     { label: 'Thoát', click: () => { quitting = true; app.quit(); } },
   ]);
+}
+
+// Công cụ khi app lag. Không đụng phiên đăng nhập (cookie, localStorage) nên không phải quét QR lại.
+async function clearCache() {
+  const ses = zalo.webContents.session;
+  await ses.clearCache(); await ses.clearCodeCaches({});
+  zalo.webContents.reload();
+}
+function resetBubbles() {
+  notifs.clear(); miniBounds = null; activeKey = null;
+  zalo.webContents.send('reset-pins'); // bỏ ghim tạm và ghim tay trong trang
+  const { workArea } = screen.getPrimaryDisplay(), { W } = dim();
+  bub.setBounds({ ...bub.getBounds(), x: bubbleX(W), y: workArea.y + 80 });
+  pushList();
+}
+async function resetSettings() {
+  const r = await dialog.showMessageBox({ type: 'question', buttons: ['Đặt lại', 'Hủy'], defaultId: 1, cancelId: 1, message: 'Đặt lại mọi cài đặt về mặc định? Đăng nhập Zalo vẫn giữ.' });
+  if (r.response === 0) setSettings(store.DEFAULTS);
 }
 
 async function manualUpdateCheck() {

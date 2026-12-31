@@ -151,6 +151,8 @@ ipcRenderer.on('unpin', (_e, key) => {
   scan();
 });
 
+ipcRenderer.on('reset-pins', () => { pinned.clear(); manual = {}; saveManual(); lastSent = ''; scan(); });
+
 let t;
 window.addEventListener('DOMContentLoaded', () => {
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 300); })
